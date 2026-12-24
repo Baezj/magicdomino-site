@@ -54,6 +54,20 @@
   // An iPad asks for the desktop site and reports itself as a Mac — the touch points give it away.
   var apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   var dest = apple ? APP_STORE : /Android/i.test(ua) ? PLAY : "/";
+  // One anonymous note per visit — which store this link sent the reader to — so the
+  // portal (Website tab → "The /get link") can show what an ad or a shared link did.
+  // Same rules as site-stats.js: no cookie, no identifier, nothing with Do Not Track /
+  // Global Privacy Control or from an automated browser; the Worker drops bots and link
+  // previews (which run no script anyway). sendBeacon survives the redirect.
+  try {
+    if (navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1" && window.doNotTrack !== "1" && navigator.webdriver !== true && navigator.sendBeacon) {
+      var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+      var target = apple ? "appstore" : dest === PLAY ? "googleplay" : "site";
+      var batch = { v: 1, platform: "web", channel: "release", events: [{ n: "web_click", d: d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()), p: { target: target, page: "get" } }] };
+      try { var tag = localStorage.getItem("md.statsOwnerTag"); if (tag && /^[a-z0-9]{6,24}$/.test(tag)) batch.dev = tag; } catch (e) {}
+      navigator.sendBeacon("https://stats.magicdomino.com/v1/e", JSON.stringify(batch));
+    }
+  } catch (e) { /* never block the redirect over a count */ }
   location.replace(dest);
 })();
 </script>
